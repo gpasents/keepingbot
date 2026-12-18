@@ -45,6 +45,8 @@ It reads your Claude Code sessions (`~/.claude/projects`), measures active minut
 maps each ticket to a Keeping project and scales every workday to 8 whole hours. It writes
 `proposals/<from>_<to>.json` and a `.md` report that explains every hour. Nothing is uploaded:
 check it with `python script.py --input proposals/<file>.json --dry-run`, then run it without `--dry-run`.
+To correct a week that is already in Keeping: `python timesheet.py --ignore-existing ...` then
+`python script.py --input proposals/<file>.json --replace` (shows the changes, asks y/N, only touches the days in the file).
 
 How a ticket finds its Keeping project, first match wins:
 1. `overrides` in `rules.json`

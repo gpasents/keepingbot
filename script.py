@@ -4,6 +4,7 @@ Usage:
   python script.py                  validate input.json, show a summary, ask, then upload
   python script.py --dry-run        validate and show the summary only
   python script.py --input FILE     use FILE instead of input.json (e.g. a proposal from timesheet.py)
+  python script.py --replace        make Keeping match the file on its days (asks before changing)
   python script.py --refresh-tasks  rebuild tasks.json and rovo_matrix.txt from Keeping
 """
 
@@ -87,6 +88,27 @@ def split_already_booked(entries, existing_entries):
     return to_upload, skipped
 
 
+def plan_replacement(desired, existing_entries):
+    """Make Keeping match `desired` on the days it covers. Returns (creates, updates, deletes):
+    updates are (entry_id, changed_fields); other days in existing_entries are left alone."""
+    days = {item["date"] for item in desired}
+    remaining = [e for e in existing_entries if e["date"] in days]
+    creates, updates = [], []
+    for item in desired:
+        match = next(
+            (e for e in remaining if (e["date"], e["project_id"], e["task_id"]) == (item["date"], item["project_id"], item["task_id"])),
+            None,
+        )
+        if match is None:
+            creates.append(item)
+            continue
+        remaining.remove(match)
+        changes = {f: item.get(f) for f in ("hours", "note") if item.get(f) != match.get(f)}
+        if changes:
+            updates.append((match["id"], changes))
+    return creates, updates, remaining
+
+
 def build_matrix(projects, task_names):
     """One row per project/task combination the user can book on."""
     return [
@@ -150,6 +172,12 @@ class KeepingClient:
     def entries_on(self, date):
         return self._get("time-entries", date=date)["time_entries"]
 
+    def update_entry(self, entry_id, changes):
+        return self._session.patch(f"{self._base}/time-entries/{entry_id}", json=changes, timeout=30)
+
+    def delete_entry(self, entry_id):
+        return self._session.delete(f"{self._base}/time-entries/{entry_id}", timeout=30)
+
     def create_entry(self, item):
         body = {field: item[field] for field in (*REQUIRED_FIELDS, "note") if field in item}
         body.setdefault("purpose", "work")
@@ -200,7 +228,32 @@ def print_summary(entries, matrix):
             print(f"  {item['hours']:>4g}h  {label}  [{item.get('note') or ''}]")
 
 
-def upload(client, entries, dry_run):
+def replace_days(client, entries, dry_run):
+    """Make Keeping match the file exactly on the days the file covers."""
+    existing = [e for day in sorted({i["date"] for i in entries}) for e in client.entries_on(day)]
+    creates, updates, deletes = plan_replacement(entries, existing)
+    print(f"\nReplace plan: {len(updates)} to change, {len(creates)} to add, {len(deletes)} to remove.")
+    for entry_id, changes in updates:
+        print(f"  ~ entry {entry_id}: {changes}")
+    for item in creates:
+        print(f"  + {item['date']} {item['project_id']}/{item['task_id']} {item['hours']}h")
+    for e in deletes:
+        print(f"  - {e['date']} {e['project_id']}/{e['task_id']} {e['hours']}h [{e.get('note') or ''}]")
+    if dry_run or not (creates or updates or deletes):
+        return
+    if input("Apply these changes in Keeping? [y/N] ").strip().lower() != "y":
+        print("Nothing changed.")
+        return
+    calls = [(f"~ {i}", lambda i=i, c=c: client.update_entry(i, c)) for i, c in updates]
+    calls += [(f"- {e['id']}", lambda e=e: client.delete_entry(e["id"])) for e in deletes]
+    calls += [(f"+ {i['date']}", lambda i=i: client.create_entry(i)) for i in creates]
+    for label, call in calls:
+        response = call()
+        print(f"  {'✓' if response.ok else '✗'} {label} ({response.status_code}){'' if response.ok else ' ' + response.text}")
+        time.sleep(REQUEST_DELAY_SECONDS)
+
+
+def upload(client, entries, dry_run, replace=False):
     matrix = load_json(TASKS_FILE, "tasks.json (run --refresh-tasks first)")
     errors, warnings = validate_entries(entries, matrix)
     print_summary(entries, matrix)
@@ -212,6 +265,9 @@ def upload(client, entries, dry_run):
         print("\n⚠ Check these:")
         print("\n".join(f"  - {w}" for w in warnings))
 
+    if replace:
+        replace_days(client, entries, dry_run)
+        return
     existing = [e for day in sorted({i["date"] for i in entries}) for e in client.entries_on(day)]
     to_upload, skipped = split_already_booked(entries, existing)
     for item in skipped:
@@ -242,6 +298,7 @@ def main():
     parser = argparse.ArgumentParser(description="Sync time entries to Keeping.")
     parser.add_argument("--dry-run", action="store_true", help="validate and summarise only")
     parser.add_argument("--refresh-tasks", action="store_true", help="rebuild tasks.json from Keeping")
+    parser.add_argument("--replace", action="store_true", help="make Keeping match the file on the days it covers (changes, adds, removes)")
     parser.add_argument("--input", default=INPUT_FILE, help="entries file to upload (default: input.json)")
     args = parser.parse_args()
 
@@ -254,7 +311,7 @@ def main():
     if args.refresh_tasks:
         refresh_tasks(client)
     else:
-        upload(client, load_json(args.input, os.path.basename(args.input)), args.dry_run)
+        upload(client, load_json(args.input, os.path.basename(args.input)), args.dry_run, args.replace)
 
 
 if __name__ == "__main__":

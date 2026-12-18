@@ -115,6 +115,39 @@ class SplitAlreadyBookedTests(unittest.TestCase):
         self.assertEqual(skipped, [entries[0]])
 
 
+class PlanReplacementTests(unittest.TestCase):
+    def test_plan_replacement_when_keeping_differs_should_update_create_and_delete_per_day(self):
+        # Arrange
+        desired = [
+            entry(date="2026-12-14", hours=5, note="GCP-1"),
+            entry(date="2026-12-14", hours=3, project_id=459247, task_id=269331, note="sick"),
+        ]
+        existing = [
+            {"id": 1, "date": "2026-12-14", "project_id": 518012, "task_id": 261632, "hours": 4, "note": "GCP-1, EE-9"},
+            {"id": 2, "date": "2026-12-14", "project_id": 436978, "task_id": 261636, "hours": 4, "note": "EE-9"},
+            {"id": 3, "date": "2026-12-15", "project_id": 436978, "task_id": 261636, "hours": 8, "note": "other week"},
+        ]
+
+        # Act
+        creates, updates, deletes = script.plan_replacement(desired, existing)
+
+        # Assert
+        self.assertEqual(creates, [desired[1]])
+        self.assertEqual(updates, [(1, {"hours": 5, "note": "GCP-1"})])
+        self.assertEqual(deletes, [existing[1]])
+
+    def test_plan_replacement_when_keeping_already_matches_should_do_nothing(self):
+        # Arrange
+        desired = [entry(date="2026-12-14", hours=8, note="GCP-1")]
+        existing = [{"id": 1, "date": "2026-12-14", "project_id": 518012, "task_id": 261632, "hours": 8, "note": "GCP-1"}]
+
+        # Act
+        result = script.plan_replacement(desired, existing)
+
+        # Assert
+        self.assertEqual(result, ([], [], []))
+
+
 class BuildMatrixTests(unittest.TestCase):
     def test_build_matrix_when_projects_have_task_assignments_should_return_one_row_per_assignment(self):
         # Arrange

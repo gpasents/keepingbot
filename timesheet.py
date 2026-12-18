@@ -106,7 +106,7 @@ def keeping_entries(client, days):
 
 # ---------- proposal ----------
 
-def propose(start, end, rules, client, jira, matrix):
+def propose(start, end, rules, client, jira, matrix, ignore_existing=False):
     prefixes = set(rules["jira_prefixes"])
     days = list(workdays(start, end))
     raw = activity.active_minutes(load_sessions(start, end, rules), [(r["pattern"], r["ticket"]) for r in rules["keyword_rules"]])
@@ -114,7 +114,7 @@ def propose(start, end, rules, client, jira, matrix):
 
     history_start = start - dt.timedelta(weeks=rules["history_weeks"])
     history = mapping.history_from_entries(keeping_entries(client, workdays(history_start, start - dt.timedelta(days=1))), prefixes)
-    current = keeping_entries(client, days)
+    current = [] if ignore_existing else keeping_entries(client, days)
     existing = defaultdict(float)
     for entry in current:
         existing[dt.date.fromisoformat(entry["date"])] += entry["hours"]
@@ -171,6 +171,7 @@ def main():
     parser = argparse.ArgumentParser(description="Propose Keeping entries from Claude Code activity.")
     parser.add_argument("--from", dest="start", type=dt.date.fromisoformat, default=today - dt.timedelta(days=today.weekday()))
     parser.add_argument("--to", dest="end", type=dt.date.fromisoformat, default=today)
+    parser.add_argument("--ignore-existing", action="store_true", help="propose full days even if Keeping has entries (use with script.py --replace)")
     args = parser.parse_args()
 
     load_dotenv(os.path.join(SCRIPT_DIR, ".env"))
@@ -182,7 +183,7 @@ def main():
     if not jira.available:
         print("⚠ No Jira credentials found; mapping uses your earlier Keeping bookings only.")
 
-    entries, notes, minutes, resolved, existing = propose(args.start, args.end, rules, client, jira, matrix)
+    entries, notes, minutes, resolved, existing = propose(args.start, args.end, rules, client, jira, matrix, args.ignore_existing)
     os.makedirs(PROPOSALS_DIR, exist_ok=True)
     base = os.path.join(PROPOSALS_DIR, f"{args.start}_{args.end}")
     with open(base + ".json", "w", encoding="utf-8") as f:

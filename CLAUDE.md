@@ -5,6 +5,7 @@ Two routes: `timesheet.py` proposes a week from Claude Code session history; the
 ## Commands
 - `python timesheet.py [--from YYYY-MM-DD --to YYYY-MM-DD]` — proposal + report in `proposals/` (default: this week to today). Uploads nothing.
 - `python script.py --input proposals/<f>.json --dry-run` — validate, show per-day summary, skip already-booked; without `--dry-run` asks y/N then uploads.
+- `python script.py --input F --replace` — make Keeping match F on its days (update/add/remove, asks y/N).
 - `python script.py --refresh-tasks` — rebuild `tasks.json` + `rovo_matrix.txt` from Keeping (run when a project is added).
 - `python -m unittest test_script test_timesheet` — all tests (stdlib unittest; pytest not installed).
 
@@ -25,7 +26,6 @@ Two routes: `timesheet.py` proposes a week from Claude Code session history; the
 - Tool-input keys ignore file bodies (content/new_string/heredocs): those mention tickets that were not worked on.
 - Tickets under 5 min over the period are passing mentions and are dropped.
 - Unmapped tickets and keyless sessions are left out; mapped work is scaled to fill 8h.
-- Regression automation is the user's side project: never booked, never billed to Green Choice (rules.json `excluded_tickets` + keyword rule -> `(excluded)`).
 - Regression automation is the user's side project: never booked, never billed to Green Choice (rules.json `excluded_tickets` + keyword rule → `(excluded)`).
 
 ## Gotchas
