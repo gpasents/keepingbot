@@ -7,6 +7,8 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 UNATTRIBUTED = "(no ticket)"
+# Label for side work (keyword rule target): never booked, and its time is not scaled into other work.
+EXCLUDED = "(excluded)"
 KEY_PATTERN = re.compile(r"\b([A-Z][A-Z0-9]{1,9})-(\d{1,6})\b")
 SYSTEM_BLOCK = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 # Tool inputs that carry file bodies or prose: ticket keys there are content, not what you worked on.
@@ -117,3 +119,9 @@ def drop_passing_mentions(minutes, min_total):
     for tickets in minutes.values():
         totals.update(tickets)
     return {day: {t: m for t, m in tickets.items() if totals[t] >= min_total} for day, tickets in minutes.items()}
+
+
+def drop_excluded(minutes, excluded_tickets):
+    """Remove side work: the excluded label and tickets that must never be booked."""
+    excluded = set(excluded_tickets) | {EXCLUDED}
+    return {day: {t: m for t, m in tickets.items() if t not in excluded} for day, tickets in minutes.items()}

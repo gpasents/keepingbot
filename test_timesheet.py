@@ -122,6 +122,18 @@ class ActiveMinutesTests(unittest.TestCase):
         self.assertEqual(minutes, {dt.date(2026, 12, 14): {"GCP-1": 10.0}})
 
 
+class DropExcludedTests(unittest.TestCase):
+    def test_drop_excluded_when_ticket_is_side_work_should_remove_it_so_it_is_never_booked(self):
+        # Arrange
+        minutes = {dt.date(2026, 12, 14): {"GCP-1": 60.0, "EE-16859": 30.0, activity.EXCLUDED: 20.0}}
+
+        # Act
+        kept = activity.drop_excluded(minutes, {"EE-16859"})
+
+        # Assert
+        self.assertEqual(kept, {dt.date(2026, 12, 14): {"GCP-1": 60.0}})
+
+
 class MatchKeepingProjectTests(unittest.TestCase):
     def test_match_keeping_project_when_jira_value_differs_in_case_should_match_by_name(self):
         # Act

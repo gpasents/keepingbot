@@ -109,10 +109,8 @@ def keeping_entries(client, days):
 def propose(start, end, rules, client, jira, matrix):
     prefixes = set(rules["jira_prefixes"])
     days = list(workdays(start, end))
-    minutes = activity.drop_passing_mentions(
-        activity.active_minutes(load_sessions(start, end, rules), [(r["pattern"], r["ticket"]) for r in rules["keyword_rules"]]),
-        MIN_TICKET_MINUTES,
-    )
+    raw = activity.active_minutes(load_sessions(start, end, rules), [(r["pattern"], r["ticket"]) for r in rules["keyword_rules"]])
+    minutes = activity.drop_passing_mentions(activity.drop_excluded(raw, rules.get("excluded_tickets", [])), MIN_TICKET_MINUTES)
 
     history_start = start - dt.timedelta(weeks=rules["history_weeks"])
     history = mapping.history_from_entries(keeping_entries(client, workdays(history_start, start - dt.timedelta(days=1))), prefixes)

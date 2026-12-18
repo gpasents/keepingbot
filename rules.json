@@ -1,9 +1,28 @@
 {
-  "jira_prefixes": ["EE", "GCP", "EEOC", "GST", "OPS", "VF", "EEP", "BA", "DCE", "KIN"],
-  "work_dir_patterns": ["C--Code-", "Documents-Work"],
-  "personal_dir_patterns": ["Documents-project-"],
+  "jira_prefixes": [
+    "EE",
+    "GCP",
+    "EEOC",
+    "GST",
+    "OPS",
+    "VF",
+    "EEP",
+    "BA",
+    "DCE",
+    "KIN"
+  ],
+  "work_dir_patterns": [
+    "C--Code-",
+    "Documents-Work"
+  ],
+  "personal_dir_patterns": [
+    "Documents-project-"
+  ],
   "keyword_rules": [
-    {"pattern": "regression|parameteri[sz]ation", "ticket": "EE-16859"}
+    {
+      "pattern": "regression|parameteri[sz]ation",
+      "ticket": "(excluded)"
+    }
   ],
   "default_tasks": {
     "436978": 261636,
@@ -13,5 +32,14 @@
   "overrides": {},
   "history_weeks": 8,
   "jira_url": "https://energyessentials.atlassian.net",
-  "jira_env_file": "C:/Code/ee-ai-tooling/.env"
+  "jira_env_file": "C:/Code/ee-ai-tooling/.env",
+  "excluded_tickets": [
+    "EE-16859",
+    "OPS-262",
+    "OPS-2329",
+    "OPS-2349",
+    "OPS-2351",
+    "OPS-2360"
+  ],
+  "_excluded_why": "Regression automation is a side project outside sprint work: never book it, never bill Green Choice for it."
 }

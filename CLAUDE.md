@@ -25,6 +25,8 @@ Two routes: `timesheet.py` proposes a week from Claude Code session history; the
 - Tool-input keys ignore file bodies (content/new_string/heredocs): those mention tickets that were not worked on.
 - Tickets under 5 min over the period are passing mentions and are dropped.
 - Unmapped tickets and keyless sessions are left out; mapped work is scaled to fill 8h.
+- Regression automation is the user's side project: never booked, never billed to Green Choice (rules.json `excluded_tickets` + keyword rule -> `(excluded)`).
+- Regression automation is the user's side project: never booked, never billed to Green Choice (rules.json `excluded_tickets` + keyword rule → `(excluded)`).
 
 ## Gotchas
 - Keeping `time-entries` reads per day with `?date=`; `from`/`to` params are ignored.
