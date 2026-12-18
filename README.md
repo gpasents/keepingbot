@@ -10,7 +10,7 @@ Atlassian Jira ──(1. Rovo Prompt)──> Rovo AI Assistant
                                         │
                                         │ (2. Generates mapped JSON)
                                         ▼
-Keeping Time Tracker <──(4. Bulk Upload)── upload_hours.py (Python)
+Keeping Time Tracker <──(4. Bulk Upload)── script.py (Python)      
 
 ---
 
@@ -22,8 +22,8 @@ Keeping Time Tracker <──(4. Bulk Upload)── upload_hours.py (Python)
 
 ### 2. Installation
 Clone this repository and install the dependencies:
-git clone https://github.com/YOUR_USERNAME/jira-to-keeping-sync.git
-cd jira-to-keeping-sync
+git clone https://github.com/gpasents/keepingbot.git
+cd keepingbot
 pip install requests python-dotenv
 
 ### 3. Environment Configuration
@@ -37,30 +37,57 @@ KEEPING_API_TOKEN="your_personal_access_token_here"
 
 ## 💡 How to Use
 
+### Fastest route: let your Claude Code history fill the week
+python timesheet.py                                  # this week, Monday up to today
+python timesheet.py --from 2026-12-14 --to 2026-12-18
+
+It reads your Claude Code sessions (`~/.claude/projects`), measures active minutes per Jira ticket,
+maps each ticket to a Keeping project and scales every workday to 8 whole hours. It writes
+`proposals/<from>_<to>.json` and a `.md` report that explains every hour. Nothing is uploaded:
+check it with `python script.py --input proposals/<file>.json --dry-run`, then run it without `--dry-run`.
+
+How a ticket finds its Keeping project, first match wins:
+1. `overrides` in `rules.json`
+2. the Jira field "Keeping project" on the ticket
+3. your most recent Keeping booking whose note lists the ticket
+4. the "Keeping project" field on its parent (epic, theme)
+5. your most recent booking of a sibling (same parent)
+6. the "Keeping project" field on a sibling
+
+`rules.json` also holds: which session folders are work or personal, keyword rules for sessions
+without a ticket key (e.g. regression work → EE-16859), and the default task per project.
+Jira lookups reuse the read-only Atlassian credentials in `jira_env_file`; without them it maps from your bookings only.
+Personal sessions are skipped; desktop-app chats count only when they mention a ticket.
+Time outside Claude (meetings, calls) is not seen: it is spread over the day's tickets by the scaling to 8h.
+
+### Step 0: Refresh your project/task list (first time, and whenever you get a new project)
+python script.py --refresh-tasks
+
+This reads every project you can book on, with its tasks, straight from Keeping (no admin
+rights needed) and writes `tasks.json` plus `rovo_matrix.txt`, the matrix block for the Rovo prompt.
+
 ### Step 1: Run the Rovo Prompt
 1. Open Rovo AI in Jira or Confluence.
-2. Paste the standard Rovo Prompt (found in our team Confluence page).
-3. Answer Rovo's interactive questions regarding:
-   - Date range (e.g., "last week", "September")
-   - Unmapped projects or tickets without a project
-   - Off-Jira tasks (sick leave, vacations, internal syncs)
+2. Paste the Rovo prompt from the Confluence page (or `rovo_prompt.txt`), with the matrix from `rovo_matrix.txt` at the bottom.
+3. Answer Rovo's questions: date range, the proposed ticket mapping, and off-Jira time (sick, vacation, meetings).
 4. Copy the generated JSON block from Rovo.
 
 ### Step 2: Save the JSON Data
-Paste the copied JSON into a file named `input.json` in the same directory as the script.
+Paste the copied JSON into `input.json` next to the script.
 
-### Step 3: Run the Sync Script
-Execute the Python script to push your entries to Keeping:
-python upload_hours.py
+### Step 3: Check, then upload
+python script.py --dry-run   # summary per day, validation, nothing uploaded
+python script.py             # same checks, then asks before uploading
 
 ---
 
 ## ⚙️ How It Works
 
-1. load_dotenv(): Loads your credentials safely without hardcoding them into source code.
-2. load_entries_from_file(): Reads input.json, verifying structure and formatting.
-3. upload_time_entries(): Iterates through each entry and fires a POST request to Keeping's /v1/{org_id}/time-entries endpoint.
-4. Rate Limit Safety: Includes a short delay (time.sleep(0.5)) between requests to respect Keeping's rate limit guidelines.
+- Blocks the upload on errors: missing fields, bad dates, non-positive hours, or a project/task pair not in `tasks.json`.
+- Warns about days that are not 8h, weekend entries and weeks over 40h.
+- Reads what is already in Keeping for those days and skips any entry with the same date, project and task, so a rerun never doubles hours.
+- Shows a per-day summary with project and task names, and uploads only after you answer `y`.
+- Tests: `python -m unittest test_script test_timesheet`
 
 ---
 

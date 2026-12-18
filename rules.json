@@ -1,0 +1,17 @@
+{
+  "jira_prefixes": ["EE", "GCP", "EEOC", "GST", "OPS", "VF", "EEP", "BA", "DCE", "KIN"],
+  "work_dir_patterns": ["C--Code-", "Documents-Work"],
+  "personal_dir_patterns": ["Documents-project-"],
+  "keyword_rules": [
+    {"pattern": "regression|parameteri[sz]ation", "ticket": "EE-16859"}
+  ],
+  "default_tasks": {
+    "436978": 261636,
+    "436982": 261638,
+    "528709": 261636
+  },
+  "overrides": {},
+  "history_weeks": 8,
+  "jira_url": "https://energyessentials.atlassian.net",
+  "jira_env_file": "C:/Code/ee-ai-tooling/.env"
+}

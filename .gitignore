@@ -3,3 +3,4 @@ input.json
 __pycache__/
 *.txt
 tasks.json
+proposals/
